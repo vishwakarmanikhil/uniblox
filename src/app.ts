@@ -1,0 +1,24 @@
+import express from 'express';
+import { Container, buildContainer } from './container';
+import { buildRoutes } from './http/routes';
+import { errorHandler, notFoundHandler } from './http/middleware';
+
+export interface AppOptions {
+  container?: Container;
+  adminApiKey?: string;
+}
+
+/** Builds the Express app without starting a server, so tests can use it directly. */
+export function createApp({ container = buildContainer(), adminApiKey }: AppOptions = {}) {
+  const app = express();
+  app.use(express.json());
+
+  app.get('/health', (_req, res) => {
+    res.json({ status: 'ok' });
+  });
+  app.use('/api', buildRoutes(container, adminApiKey));
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}
