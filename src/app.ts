@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express from 'express';
 import { Container, buildContainer } from './container';
 import { buildRoutes } from './http/routes';
@@ -12,6 +13,8 @@ export interface AppOptions {
 export function createApp({ container = buildContainer(), adminApiKey }: AppOptions = {}) {
   const app = express();
   app.use(express.json());
+  // Small demo frontend (public/index.html). Same origin, so no CORS needed.
+  app.use(express.static(path.join(__dirname, '..', 'public')));
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });

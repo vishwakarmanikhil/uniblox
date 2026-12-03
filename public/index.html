@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Uniblox Store</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#6b7280; --accent:#2f6fed; --ok:#15803d; --err:#b91c1c; --line:#e5e7eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 24px; display:flex; gap:16px; align-items:center; }
+  header h1 { font-size:18px; margin:0 auto 0 0; }
+  main { max-width:1100px; margin:24px auto; padding:0 24px; display:grid; grid-template-columns:2fr 1fr; gap:24px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  .products { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; }
+  .product { border:1px solid var(--line); border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:6px; }
+  .price { color:var(--muted); }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 12px; cursor:pointer; font:inherit; }
+  button.secondary { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  input { border:1px solid var(--line); border-radius:6px; padding:7px 10px; font:inherit; width:100%; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .row { display:flex; gap:8px; margin:10px 0; }
+  .totals div { display:flex; justify-content:space-between; }
+  .msg { margin-top:10px; padding:8px 10px; border-radius:6px; display:none; }
+  .msg.ok { display:block; background:#dcfce7; color:var(--ok); }
+  .msg.err { display:block; background:#fee2e2; color:var(--err); }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .stat { border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .stat b { display:block; font-size:18px; }
+  .stat span { color:var(--muted); font-size:12px; }
+  code { background:#eef2ff; padding:1px 5px; border-radius:4px; }
+  .full { grid-column:1 / -1; }
+  @media (max-width:800px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Uniblox Store</h1>
+  <label>Shopping as <input id="user" value="alice" style="width:140px" /></label>
+</header>
+<main>
+  <section>
+    <h2>Products</h2>
+    <div class="products" id="products"></div>
+  </section>
+
+  <section>
+    <h2>Cart</h2>
+    <table id="cart"></table>
+    <div class="totals" id="totals"></div>
+    <div class="row">
+      <input id="code" placeholder="Discount code" />
+      <button id="checkout">Checkout</button>
+    </div>
+    <div class="msg" id="cartMsg"></div>
+  </section>
+
+  <section class="full">
+    <h2>Admin</h2>
+    <div class="row" style="align-items:center">
+      <input id="adminKey" placeholder="Admin key (only if ADMIN_API_KEY is set)" style="max-width:320px" />
+      <button id="generate">Generate discount code</button>
+      <button class="secondary" id="refresh">Refresh</button>
+      <span id="status" style="color:var(--muted)"></span>
+    </div>
+    <div class="msg" id="adminMsg"></div>
+    <div class="stats" id="stats" style="grid-template-columns:repeat(4,1fr)"></div>
+    <table id="codes"></table>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const money = (c) => '$' + (c / 100).toFixed(2);
+const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+const user = () => encodeURIComponent($('user').value.trim() || 'guest');
+
+async function api(method, path, body, admin) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (admin && $('adminKey').value) headers['x-admin-key'] = $('adminKey').value;
+  const res = await fetch('/api' + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || res.statusText);
+  return data;
+}
+
+function flash(el, text, ok) {
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+  el.innerHTML = text;
+}
+
+async function loadProducts() {
+  const products = await api('GET', '/products');
+  $('products').innerHTML = products.map((p) => `
+    <div class="product">
+      <strong>${esc(p.name)}</strong>
+      <span class="price">${money(p.priceCents)}</span>
+      <button data-id="${esc(p.id)}">Add to cart</button>
+    </div>`).join('');
+}
+
+async function loadCart() {
+  const cart = await api('GET', `/cart/${user()}`);
+  $('cart').innerHTML = cart.items.length
+    ? '<tr><th>Item</th><th class="num">Qty</th><th class="num">Total</th><th></th></tr>' +
+      cart.items.map((i) => `<tr><td>${esc(i.name)}</td><td class="num">${i.quantity}</td>
+        <td class="num">${money(i.unitPriceCents * i.quantity)}</td>
+        <td class="num"><button class="secondary" data-remove="${esc(i.productId)}">×</button></td></tr>`).join('')
+    : '<tr><td style="color:var(--muted)">Your cart is empty</td></tr>';
+  $('totals').innerHTML = `<div><span>Subtotal</span><strong>${money(cart.subtotalCents)}</strong></div>`;
+  $('checkout').disabled = cart.items.length === 0;
+}
+
+async function loadAdmin() {
+  try {
+    const [stats, status] = await Promise.all([
+      api('GET', '/admin/stats', null, true),
+      api('GET', '/admin/discount-codes/status', null, true),
+    ]);
+    $('stats').innerHTML = [
+      ['Orders', stats.orderCount], ['Items purchased', stats.itemsPurchased],
+      ['Revenue', money(stats.revenueCents)], ['Discounts given', money(stats.totalDiscountCents)],
+    ].map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
+    $('codes').innerHTML = stats.discountCodes.length
+      ? '<tr><th>Code</th><th>Percent</th><th>Unlocked by order #</th><th>Status</th></tr>' +
+        stats.discountCodes.map((d) => `<tr><td><code>${esc(d.code)}</code></td><td>${d.percent}%</td>
+          <td>${d.unlockedByOrderNumber}</td><td>${d.status === 'used' ? 'Used by ' + esc(d.usedByOrderId) : 'Available'}</td></tr>`).join('')
+      : '<tr><td style="color:var(--muted)">No discount codes generated yet</td></tr>';
+    $('status').textContent = status.canGenerate
+      ? `A code is available to generate (every ${status.nthOrder} orders → ${status.discountPercent}% off)`
+      : `${status.ordersUntilNextCode} more order(s) until the next code (every ${status.nthOrder} orders)`;
+    $('generate').disabled = !status.canGenerate;
+  } catch (e) {
+    flash($('adminMsg'), esc(e.message), false);
+  }
+}
+
+$('products').addEventListener('click', async (e) => {
+  const id = e.target.dataset?.id;
+  if (!id) return;
+  try { await api('POST', `/cart/${user()}/items`, { productId: id, quantity: 1 }); await loadCart(); }
+  catch (err) { flash($('cartMsg'), esc(err.message), false); }
+});
+
+$('cart').addEventListener('click', async (e) => {
+  const id = e.target.dataset?.remove;
+  if (!id) return;
+  await api('DELETE', `/cart/${user()}/items/${encodeURIComponent(id)}`);
+  await loadCart();
+});
+
+$('checkout').addEventListener('click', async () => {
+  const code = $('code').value.trim();
+  try {
+    const order = await api('POST', `/checkout/${user()}`, code ? { discountCode: code } : {});
+    flash($('cartMsg'), `Order <b>${esc(order.id)}</b> placed. Paid ${money(order.totalCents)}` +
+      (order.discountCents ? ` (saved ${money(order.discountCents)})` : ''), true);
+    $('code').value = '';
+    await Promise.all([loadCart(), loadAdmin()]);
+  } catch (err) { flash($('cartMsg'), esc(err.message), false); }
+});
+
+$('generate').addEventListener('click', async () => {
+  try {
+    const d = await api('POST', '/admin/discount-codes', null, true);
+    flash($('adminMsg'), `Generated <code>${esc(d.code)}</code> for ${d.percent}% off`, true);
+    await loadAdmin();
+  } catch (err) { flash($('adminMsg'), esc(err.message), false); }
+});
+
+$('refresh').addEventListener('click', loadAdmin);
+$('user').addEventListener('change', loadCart);
+
+loadProducts(); loadCart(); loadAdmin();
+</script>
+</body>
+</html>
