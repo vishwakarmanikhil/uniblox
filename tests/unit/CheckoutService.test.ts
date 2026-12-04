@@ -12,7 +12,7 @@ describe('CheckoutService', () => {
     const s = buildServices();
     s.carts.addItem('u1', 'p1', 2);
     s.carts.addItem('u1', 'p2', 1);
-    const order = s.checkout.checkout('u1');
+    const { order } = s.checkout.checkout('u1');
     expect(order).toMatchObject({
       id: 'ORD-00001',
       userId: 'u1',
@@ -30,7 +30,7 @@ describe('CheckoutService', () => {
     const d = s.discounts.generate();
 
     s.carts.addItem('u1', 'p2', 2); // 5100
-    const order = s.checkout.checkout('u1', d.code);
+    const { order } = s.checkout.checkout('u1', d.code);
     expect(order).toMatchObject({ subtotalCents: 5100, discountCents: 510, totalCents: 4590 });
     expect(order.discountCode).toBe(d.code);
     expect(d.usedByOrderId).toBe(order.id);
@@ -57,7 +57,7 @@ describe('CheckoutService', () => {
   it('order items do not change if the cart is changed afterwards', () => {
     const s = buildServices();
     s.carts.addItem('u1', 'p1', 1);
-    const order = s.checkout.checkout('u1');
+    const { order } = s.checkout.checkout('u1');
     s.carts.addItem('u1', 'p1', 5);
     expect(order.items[0].quantity).toBe(1);
   });

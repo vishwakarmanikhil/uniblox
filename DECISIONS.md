@@ -160,3 +160,36 @@ customers, but full authentication is out of scope.
 only) without making the demo, the tests or the Postman setup harder: with no key
 configured everything works locally. In production this would be replaced with
 real authentication (roles in a JWT/session) without touching the services.
+
+---
+
+## Decision: Idempotent checkout using an `Idempotency-Key` header
+
+**Context:** Checkout can't be undone: it places an order, uses a discount code and
+counts toward the nth-order rule. Clients retry: users double-click, mobile networks time out
+after the server has already placed the order. Without protection, the retry either
+fails with a confusing "Cart is empty" (the user doesn't know whether they paid) or,
+on a system that handles requests in parallel, places a second order.
+
+**Options Considered:**
+- Option A: Nothing on the server; just disable the button in the UI.
+- Option B: Spot duplicates by content (same user and cart within N seconds).
+- Option C: The client sends an `Idempotency-Key` (the pattern Stripe and others use); the
+  server stores key → order and returns the stored order when the key is seen again.
+
+**Choice:** Option C, plus disabling the button in the frontend.
+
+**Why:** Disabling a button doesn't help with network retries or other clients. Matching by
+content is guesswork and would block a real second purchase. With a key the client says
+explicitly "this is the same attempt". Details:
+- Keys are stored per user (`userId:key`), so two users can't clash.
+- The key is stored together with the discount code requested; reusing the key with a different code returns `409`
+  instead of silently returning an unrelated order.
+- Only **successful** checkouts are recorded, so if a request fails (e.g. a mistyped code)
+  the client can fix it and retry with the same key.
+- A replay returns `200` (not `201`) with `Idempotent-Replayed: true`, so clients can tell it's a replay.
+- The header is optional, so existing clients keep working.
+
+**Future considerations:** in production, records would expire (e.g. after 24h, using Redis
+with a TTL), and the record would be saved in the same database transaction as the order,
+so a crash can't leave an order without its record.

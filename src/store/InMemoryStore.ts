@@ -13,6 +13,12 @@ export class InMemoryStore {
   readonly carts = new Map<string, Cart>();
   readonly orders: Order[] = [];
   readonly discountCodes = new Map<string, DiscountCode>();
+  /**
+   * Idempotency records for checkout, keyed by "userId:Idempotency-Key".
+   * `fingerprint` records what was requested so a reused key with a different
+   * request can be told apart from a genuine retry.
+   */
+  readonly idempotency = new Map<string, { fingerprint: string; orderId: string }>();
 
   constructor(seedProducts: Product[] = []) {
     for (const p of seedProducts) this.products.set(p.id, p);

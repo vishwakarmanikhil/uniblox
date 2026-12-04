@@ -55,13 +55,22 @@ All amounts are **integer cents** (`2499` = $24.99). Errors always look like
 | GET    | `/api/cart/:userId` | | Get a cart (with `subtotalCents`) |
 | POST   | `/api/cart/:userId/items` | `{ "productId": "p1", "quantity": 2 }` | Add an item (adds to the quantity if already in the cart) |
 | DELETE | `/api/cart/:userId/items/:productId` | | Remove an item |
-| POST   | `/api/checkout/:userId` | `{ "discountCode": "SAVE10-..." }` (optional) | Place an order |
+| POST   | `/api/checkout/:userId` | `{ "discountCode": "SAVE10-..." }` (optional) | Place an order. Optional `Idempotency-Key` header |
 | GET    | `/api/admin/discount-codes/status` | | Order count, unlocked/generated codes, orders until next |
 | POST   | `/api/admin/discount-codes` | | Generate a code (201) or 409 if none is unlocked |
 | GET    | `/api/admin/stats` | | Items purchased, revenue, discount codes, total discounts |
 
 Status codes: `400` validation / bad or used code / empty cart, `404` unknown
-product or route, `409` code not unlocked yet, `401` wrong admin key.
+product or route, `409` code not unlocked yet or Idempotency-Key reused with a
+different request, `401` wrong admin key.
+
+### Safe retries (Idempotency-Key)
+
+Checkout accepts an optional `Idempotency-Key` header (e.g. a UUID). Sending the
+same key again returns the **original order** with `200` and
+`Idempotent-Replayed: true` rather than placing a second order. The same key
+with a different discount code gets `409`. The demo frontend sends a key on every
+checkout.
 
 ### Example session (curl, `NTH_ORDER=3`)
 

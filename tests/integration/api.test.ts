@@ -97,6 +97,33 @@ describe('Store API', () => {
     expect((await request(app).get('/api/admin/stats').set('x-admin-key', 'secret')).status).toBe(200);
   });
 
+  it('replays a checkout sent again with the same Idempotency-Key', async () => {
+    const app = newApp();
+    await request(app).post('/api/cart/erin/items').send({ productId: 'p1', quantity: 1 });
+    const send = () => request(app).post('/api/checkout/erin').set('Idempotency-Key', 'abc-123').send({});
+
+    const first = await send();
+    const retry = await send();
+    expect(first.status).toBe(201);
+    expect(retry.status).toBe(200);
+    expect(retry.headers['idempotent-replayed']).toBe('true');
+    expect(retry.body.id).toBe(first.body.id);
+    expect((await request(app).get('/api/admin/stats')).body.orderCount).toBe(1);
+  });
+
+  it('checkout works with no body and no Idempotency-Key header', async () => {
+    const app = newApp();
+    await request(app).post('/api/cart/finn/items').send({ productId: 'p1', quantity: 1 });
+    expect((await request(app).post('/api/checkout/finn')).status).toBe(201);
+  });
+
+  it('rejects a malformed Idempotency-Key', async () => {
+    const app = newApp();
+    await request(app).post('/api/cart/erin/items').send({ productId: 'p1', quantity: 1 });
+    const res = await request(app).post('/api/checkout/erin').set('Idempotency-Key', 'x'.repeat(200)).send({});
+    expect(res.status).toBe(400);
+  });
+
   it('404s on unknown routes', async () => {
     expect((await request(newApp()).get('/api/nope')).status).toBe(404);
   });

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { Container } from '../container';
 import { calculateSubtotal } from '../services/pricing';
 import { Cart } from '../models';
-import { addItemSchema, checkoutSchema, parse, userIdSchema } from './validation';
+import { addItemSchema, checkoutSchema, idempotencyKeySchema, parse, userIdSchema } from './validation';
 import { adminGuard } from './middleware';
 
 /**
@@ -26,7 +26,7 @@ export function buildRoutes(c: Container, adminApiKey?: string): Router {
 
   router.post('/cart/:userId/items', (req, res) => {
     const userId = parse(userIdSchema, req.params.userId);
-    const { productId, quantity } = parse(addItemSchema, req.body);
+    const { productId, quantity } = parse(addItemSchema, req.body ?? {});
     res.status(201).json(withSubtotal(c.carts.addItem(userId, productId, quantity)));
   });
 
@@ -38,8 +38,12 @@ export function buildRoutes(c: Container, adminApiKey?: string): Router {
   // ----- Checkout -----
   router.post('/checkout/:userId', (req, res) => {
     const userId = parse(userIdSchema, req.params.userId);
-    const { discountCode } = parse(checkoutSchema, req.body);
-    res.status(201).json(c.checkout.checkout(userId, discountCode));
+    const { discountCode } = parse(checkoutSchema, req.body ?? {});
+    const idempotencyKey = parse(idempotencyKeySchema, req.header('Idempotency-Key'));
+    const { order, replayed } = c.checkout.checkout(userId, discountCode, idempotencyKey);
+    // A retry returns the original order with 200 instead of 201, plus a header saying so.
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    res.status(replayed ? 200 : 201).json(order);
   });
 
   // ----- Admin -----
