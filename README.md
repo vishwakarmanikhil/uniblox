@@ -1,5 +1,11 @@
 # Uniblox Store: Cart, Checkout & Nth-Order Discounts
 
+[![CI](https://github.com/vishwakarmanikhil/uniblox/actions/workflows/ci.yml/badge.svg)](https://github.com/vishwakarmanikhil/uniblox/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Node](https://img.shields.io/badge/Node-%E2%89%A520-339933?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-Jest%20%2B%20Supertest-C21325?logo=jest&logoColor=white)
+
 A TypeScript/Express API for an ecommerce store. Customers add items to a cart
 and check out. Every **n-th order** in the store unlocks a **x% discount
 code**, which an admin generates and any customer can use once at checkout.
@@ -11,7 +17,7 @@ code**, which an admin generates and any customer can use once at checkout.
 
 ## Setup
 
-Requires Node.js 18+.
+Requires Node.js 20+.
 
 ```bash
 npm install
