@@ -1,8 +1,10 @@
 import path from 'node:path';
 import express from 'express';
+import swaggerUi from 'swagger-ui-express';
 import { Container, buildContainer } from './container';
 import { buildRoutes } from './http/routes';
 import { errorHandler, notFoundHandler } from './http/middleware';
+import { openApiSpec } from './http/openapi';
 
 export interface AppOptions {
   container?: Container;
@@ -20,6 +22,12 @@ export function createApp({ container = buildContainer(), adminApiKey }: AppOpti
     res.json({ status: 'ok' });
   });
   app.use('/api', buildRoutes(container, adminApiKey));
+
+  // API docs: raw spec + interactive Swagger UI.
+  app.get('/openapi.json', (_req, res) => {
+    res.json(openApiSpec);
+  });
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec, { customSiteTitle: 'Uniblox Store API' }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

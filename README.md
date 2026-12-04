@@ -21,7 +21,11 @@ npm run test:coverage
 npm run build && npm start   # compiled production build
 ```
 
-Open **http://localhost:3000** for the demo UI (shop + admin panel).
+Once it's running:
+
+- **http://localhost:3000**: demo UI (shop + admin panel)
+- **http://localhost:3000/docs**: interactive Swagger API docs (try every endpoint in the browser)
+- **http://localhost:3000/openapi.json**: the raw OpenAPI 3 spec
 
 ### Configuration (environment variables)
 
@@ -89,6 +93,12 @@ curl -s -X POST $API/checkout/d   -H 'Content-Type: application/json' -d '{"disc
 curl -s $API/admin/stats
 ```
 
+### Swagger / OpenAPI
+
+The spec is written by hand in [`src/http/openapi.ts`](src/http/openapi.ts). A test
+(`tests/integration/openapi.test.ts`) calls every documented operation, so the docs
+can't list a route the app doesn't have.
+
 ### Postman
 
 Import [`postman_collection.json`](postman_collection.json). The *Generate discount code*
@@ -111,7 +121,7 @@ src/
     DiscountService.ts   nth-order rule, generate, validate
     CheckoutService.ts   all checks first, then place the order
     StatsService.ts      admin report
-  http/                routes (thin controllers), zod validation, middleware
+  http/                routes (thin controllers), zod validation, middleware, OpenAPI spec
 public/index.html      demo frontend (vanilla JS)
 tests/unit/            service & pricing tests
 tests/integration/     Supertest API tests
