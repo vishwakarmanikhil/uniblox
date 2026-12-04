@@ -33,6 +33,27 @@ Once it's running:
 - **http://localhost:3000/docs**: interactive Swagger API docs (try every endpoint in the browser)
 - **http://localhost:3000/openapi.json**: the raw OpenAPI 3 spec
 
+### Docker
+
+```bash
+docker build -t uniblox-store .
+docker run -p 3000:3000 -e NTH_ORDER=3 -e DISCOUNT_PERCENT=10 uniblox-store
+```
+
+The image is built in two stages: TypeScript is compiled in the first, and the final
+image holds only production dependencies, `dist/` and `public/`. It runs as the
+non-root `node` user and has a health check. CI builds the image and checks it starts.
+
+### Deploy (Render)
+
+[`render.yaml`](render.yaml) is a Render Blueprint: on render.com choose **New → Blueprint**,
+pick this repo and click **Deploy**. Pushes to `main` redeploy automatically.
+
+> **Note:** data is in memory, so it resets whenever the instance restarts. The free
+> tier also sleeps after ~15 min idle (the first request then takes ~30-60s). This is
+> expected for this assignment. A serverless host (Vercel/Lambda) would **not** work,
+> because each request could hit a fresh instance with an empty store.
+
 ### Configuration (environment variables)
 
 | Variable           | Default | Meaning                                                          |

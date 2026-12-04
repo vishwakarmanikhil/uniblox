@@ -1,0 +1,17 @@
+# Render Blueprint: New -> Blueprint -> pick this repo -> Deploy.
+# Builds the Dockerfile; Render sets PORT automatically.
+services:
+  - type: web
+    name: uniblox-store
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NTH_ORDER
+        value: "3"
+      - key: DISCOUNT_PERCENT
+        value: "10"
+      # Uncomment to require an x-admin-key header on /api/admin/*
+      # - key: ADMIN_API_KEY
+      #   generateValue: true
